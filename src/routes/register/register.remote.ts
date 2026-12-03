@@ -21,7 +21,8 @@ export const register = form(registerSchema, async ({ JID, _password, token }) =
   } catch(err) {
     console.error('[register] Failed to reach Prosody registration endpoint', {
 			jid: JID,
-			error: err instanceof Error ? err.message : String(err)
+			error: err instanceof Error ? err.message : String(err),
+      url: new URL('/register_api/register', PROSODY_HOST).toString()
 		});
     invalid(SERVER_ERROR_MESSAGE);
   }
