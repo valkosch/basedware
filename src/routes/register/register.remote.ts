@@ -18,12 +18,29 @@ export const register = form(registerSchema, async ({ JID, _password, token }) =
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username: JID, password: _password, token }),
     });
-  } catch {
+  } catch(err) {
+    console.error('[register] Failed to reach Prosody registration endpoint', {
+			jid: JID,
+			error: err instanceof Error ? err.message : String(err)
+		});
     invalid(SERVER_ERROR_MESSAGE);
   }
 
   if (response.ok) return { message: 'Registered successfully.' };
-  if (response.status === StatusCodes.NOT_FOUND) invalid('The provided token is not valid or expired. Try again.');
-  if (response.status === StatusCodes.CONFLICT) invalid('The provided JID is already registered. Try again.');
+  if (response.status === StatusCodes.NOT_FOUND) {
+    console.warn('[register] Invalid or expired token', { jid: JID, status: response.status });
+    invalid('The provided token is not valid or expired. Try again.');
+  }
+  if (response.status === StatusCodes.CONFLICT) {
+    console.warn('[register] JID already registered', { jid: JID, status: response.status });
+    invalid('The provided JID is already registered. Try again.');
+  }
+
+  const bodyText = await response.text().catch(() => '');
+	console.error('[register] Unexpected Prosody response', {
+		jid: JID,
+		status: response.status,
+		body: bodyText.slice(0, 500)
+	});
   return invalid(SERVER_ERROR_MESSAGE);
 });
