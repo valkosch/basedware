@@ -1,4 +1,4 @@
-import { Platform } from '$lib/platforms';
+import { Platform } from '#lib/platforms/index.ts';
 
 import conversations from './conversations.svg';
 import dino from './dino.svg';

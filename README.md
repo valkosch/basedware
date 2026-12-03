@@ -40,3 +40,20 @@ npm run build
 You can preview the production build with `npm run preview`.
 
 > To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+
+## Testing registration against a local Prosody
+
+Starts a throwaway Prosody (HTTP API on port 5280) built from [dev/prosody/Containerfile](dev/prosody/Containerfile), with the invite-based registration API the `/register` page calls:
+
+```sh
+docker build -t basedware-prosody dev/prosody && docker run -d --rm --name basedware-prosody -p 5280:5280 basedware-prosody
+```
+
+Create an invite token, then open `/register?t=<token>` (the token is the part after `preauth=`):
+
+```sh
+docker exec basedware-prosody prosodyctl shell invite create_account localhost
+```
+
+Set `PROSODY_HOST=http://127.0.0.1:5280` in `.env`. When running the production build over plain HTTP, set `ORIGIN` (e.g. `ORIGIN=http://localhost:3000 bun build/index.js`): without it adapter-bun assumes HTTPS and rejects form submissions with a 403 ("Cross-site remote requests are forbidden"). Behind a TLS proxy set `ORIGIN` to the public URL or `PROTOCOL_HEADER=x-forwarded-proto`.
+Stop and wipe the server with `docker stop basedware-prosody`.
