@@ -19,7 +19,12 @@ jobs:
         with:
           fetch-depth: 0
           token: ${{ secrets.RELEASE_BASED_PAT }}
-
+          
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26.13.1"
+          
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
