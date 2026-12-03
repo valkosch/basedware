@@ -1,43 +1,32 @@
 <script lang="ts">
   import { page } from '$app/state';
-  import { applications } from '$lib/apps';
-  import AppCard from '$lib/apps/AppCard.svelte';
-  import Button from '$lib/Button.svelte';
-  import Card from '$lib/Card.svelte';
-  import { Platform, platforms } from '$lib/platforms';
-  import Toast from '$lib/Toast.svelte';
-  import { Control, Field, FieldErrors, Label } from 'formsnap';
   import { onMount } from 'svelte';
   import { slide } from 'svelte/transition';
-  import { superForm } from 'sveltekit-superforms';
-  import { zod4Client } from 'sveltekit-superforms/adapters';
-  import zxcvbn from 'zxcvbn';
 
+  import AppCard from '#lib/apps/AppCard.svelte';
+  import { applications } from '#lib/apps/index.ts';
+  import Button from '#lib/Button.svelte';
+  import Card from '#lib/Card.svelte';
+  import { Platform, platforms } from '#lib/platforms/index.ts';
+  import Toast from '#lib/Toast.svelte';
+  import { zxcvbn } from '#lib/zxcvbn.ts';
+
+  import { register } from './register.remote';
   import { registerSchema } from './schema';
-
-  const { data } = $props();
 
   let currentStep = $state(1);
 
-  // svelte-ignore state_referenced_locally
-  const superform = superForm(data.form, {
-    validators: zod4Client(registerSchema),
-    resetForm: false,
-    onUpdated: ({ form }) => {
-      if (form.valid) {
-        setTimeout(() => {
-          currentStep = 2;
-        }, 1750);
-      }
-    },
-  });
-  const { form: formData, message, enhance, submitting, allErrors } = superform;
-  const passwordResult = $derived(zxcvbn($formData.password, [$formData.JID]));
+  const goToStep = (step: number) => (currentStep = step);
+
+  const { JID, _password, token } = register.fields;
+  const passwordResult = $derived(zxcvbn.check(_password.value() ?? '', [JID.value() ?? '']));
   const passwordStrength = $derived(passwordResult.score);
   const passwordFeedback = $derived(passwordResult.feedback.suggestions.join('\n'));
   const passwordStrengthColors = ['bg-red-500', 'bg-orange-500', 'bg-yellow-500', 'bg-green-500', 'bg-blue-500'];
   const passwordStrengthColor = $derived(passwordStrengthColors[passwordStrength] ?? 'bg-gray-500');
   const passwordStrengthBarWidth = $derived(((passwordStrength + 1) / 5) * 100);
+
+  const formIssues = $derived(register.fields.allIssues() ?? []);
 
   function detectOS(): Platform | undefined {
     const ua = navigator.userAgent.toLowerCase();
@@ -65,6 +54,12 @@
   });
 </script>
 
+{#snippet errors(issues: { message: string }[] | undefined)}
+  {#each issues ?? [] as issue (issue.message)}
+    <p class="nb-label mt-2 block text-sm text-red-500">{issue.message}</p>
+  {/each}
+{/snippet}
+
 <svelte:head>
   <title>Register - ALTERCOM.</title>
   <meta
@@ -86,84 +81,73 @@
             others.
           </p>
           <Card class="mt-10 bg-white dark:bg-mist-800">
-            {#if $message}
-              <Toast
-                class={page.status >= 400 ? 'nb-toast-error' : 'nb-toast-success'}
-                icon={page.status >= 400 ? '✗' : '✓'}
-              >
-                {$message}
-              </Toast>
+            {#if register.result?.message}
+              <Toast class="nb-toast-success" icon="✓">{register.result.message}</Toast>
+            {:else if formIssues.length}
+              <Toast class="nb-toast-error" icon="✗">{formIssues[0].message}</Toast>
             {/if}
-            <form method="POST" class="space-y-6" use:enhance>
-              <Field form={superform} name="JID">
-                <Control>
-                  {#snippet children({ props })}
-                    <Label class="nb-label block">Jabbra ID</Label>
-                    <div class="mt-2">
-                      <div class="flex flex-row flex-wrap items-center justify-center gap-2">
-                        <input
-                          {...props}
-                          bind:value={$formData.JID}
-                          placeholder="Enter your Jabbra ID"
-                          class="nb-input block min-w-40 flex-1 text-sm placeholder:text-sm"
-                        />
-                        <div class="font-weight-700 m-0 block text-sm text-gray-600 dark:text-gray-400">
-                          @basedware.xyz
-                        </div>
-                      </div>
-                    </div>
-                  {/snippet}
-                </Control>
-                <FieldErrors class="nb-label mt-2 block text-sm text-red-500" />
-              </Field>
+            <form
+              class="space-y-6"
+              {...register.preflight(registerSchema).enhance(async ({ submit }) => {
+                await submit();
+                if (register.result) {
+                  setTimeout(() => goToStep(2), 1750);
+                }
+              })}
+            >
+              <div>
+                <label for="JID" class="nb-label block">Jabbra ID</label>
+                <div class="mt-2">
+                  <div class="flex flex-row flex-wrap items-center justify-center gap-2">
+                    <input
+                      id="JID"
+                      {...JID.as('text')}
+                      placeholder="Enter your Jabbra ID"
+                      class="nb-input block min-w-40 flex-1 text-sm placeholder:text-sm"
+                    />
+                    <div class="font-weight-700 m-0 block text-sm text-gray-600 dark:text-gray-400">@basedware.xyz</div>
+                  </div>
+                </div>
+                {@render errors(JID.issues())}
+              </div>
 
               <div>
-                <Field form={superform} name="password">
-                  <Control>
-                    {#snippet children({ props })}
-                      <Label class="nb-label block">Password</Label>
-                      <div class="mt-2">
-                        <input
-                          {...props}
-                          class="nb-input block w-full text-sm placeholder:text-sm"
-                          autocomplete="new-password"
-                          placeholder="Enter your password"
-                          type="password"
-                          bind:value={$formData.password}
-                        />
-                      </div>
-                    {/snippet}
-                  </Control>
-                </Field>
+                <label for="_password" class="nb-label block">Password</label>
+                <div class="mt-2">
+                  <input
+                    id="_password"
+                    {..._password.as('password')}
+                    class="nb-input block w-full text-sm placeholder:text-sm"
+                    autocomplete="new-password"
+                    placeholder="Enter your password"
+                  />
+                </div>
+                {@render errors(_password.issues())}
                 <div class="mt-2 h-2 w-full bg-gray-200">
                   <div class={['h-full', passwordStrengthColor]} style:width="{passwordStrengthBarWidth}%"></div>
                 </div>
                 <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">{passwordFeedback}</p>
               </div>
 
-              <Field form={superform} name="token">
-                <Control>
-                  {#snippet children({ props })}
-                    <Label class="nb-label block">Invitation Token</Label>
-                    <div class="mt-2">
-                      <input
-                        {...props}
-                        bind:value={$formData.token}
-                        readonly
-                        class="nb-input block w-full text-sm text-gray-600 placeholder:text-sm dark:text-gray-400"
-                      />
-                    </div>
-                  {/snippet}
-                </Control>
-                <FieldErrors class="nb-label mt-2 block text-sm text-red-500" />
-              </Field>
+              <div>
+                <label for="token" class="nb-label block">Invitation Token</label>
+                <div class="mt-2">
+                  <input
+                    id="token"
+                    {...token.as('text', page.url.searchParams.get('t') ?? '')}
+                    readonly
+                    class="nb-input block w-full text-sm text-gray-600 placeholder:text-sm dark:text-gray-400"
+                  />
+                </div>
+                {@render errors(token.issues())}
+              </div>
 
               <Button
                 type="submit"
                 class="btn-blue disabled:cursor-not-allowed disabled:bg-gray-500 disabled:opacity-50"
-                disabled={$allErrors.length > 0 || $submitting}
+                disabled={!!register.pending}
               >
-                {$submitting ? 'Submitting...' : 'Register'}
+                {register.pending ? 'Submitting...' : 'Register'}
               </Button>
             </form>
           </Card>
@@ -199,14 +183,7 @@
               <AppCard {app} />
             {/each}
           </div>
-          <Button
-            class="btn-yellow mt-5"
-            onclick={() => {
-              currentStep = 3;
-            }}
-          >
-            I have a client! Whats next?
-          </Button>
+          <Button class="btn-yellow mt-5" onclick={() => goToStep(3)}>I have a client! Whats next?</Button>
         </div>
       {/if}
     </div>
@@ -226,14 +203,7 @@
           </p>
         </div>
 
-        <Button
-          class="btn-pink mt-5"
-          onclick={() => {
-            currentStep = 2;
-          }}
-        >
-          Go back
-        </Button>
+        <Button class="btn-pink mt-5" onclick={() => goToStep(2)}>Go back</Button>
       {/if}
     </div>
   </div>
