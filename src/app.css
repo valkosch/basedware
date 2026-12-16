@@ -332,6 +332,9 @@ h3 {
   .card-orange {
     background-color: var(--color-orange-light);
   }
+  .card-white {
+      background-color: var(--color-white);
+  }
 
   .nb-input,
   .nb-select {
