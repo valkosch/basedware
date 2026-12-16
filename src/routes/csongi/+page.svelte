@@ -117,7 +117,7 @@
                   : blowState === "listening"
                     ? blowProgress > 0.5
                         ? "Még egy kicsit!"
-                        : "Fújd meg jól!"
+                        : "Fújd meg jól!!"
                     : "Nyomd meg az Indítás gombot, majd fújj a mikrofonba.",
     );
 
